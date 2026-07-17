@@ -247,3 +247,37 @@ class TestWebSocketStubInjection:
             and route.path in {"/v1/responses", "/responses", "/openai/v1/responses"}
         }
         assert post_paths == {"/v1/responses", "/responses", "/openai/v1/responses"}
+
+class TestConfigYamlOpenAPISchema:
+    """
+    Regression test: /config/yaml exists solely to document the ConfigYAML
+    model (config.yaml's schema) in Swagger UI. It was accidentally marked
+    include_in_schema=False, which dropped both the route and the ConfigYAML
+    component from openapi.json.
+
+    Related issue: https://github.com/BerriAI/litellm/issues/16623
+    """
+
+    def test_config_yaml_route_is_included_in_schema(self):
+        from litellm.proxy.proxy_server import router
+
+        for route in router.routes:
+            if getattr(route, "path", None) == "/config/yaml":
+                assert (
+                    route.include_in_schema
+                ), "/config/yaml must be included in the OpenAPI schema"
+                break
+        else:
+            pytest.fail("/config/yaml route not found in router")
+
+    def test_config_yaml_appears_in_generated_openapi_schema(self):
+        from litellm.proxy.proxy_server import app
+
+        schema = app.openapi()
+        assert (
+            "/config/yaml" in schema["paths"]
+        ), "/config/yaml must appear in the generated OpenAPI schema"
+        assert "ConfigYAML" in schema["components"]["schemas"], (
+            "ConfigYAML must be a documented component so config.yaml's "
+            "structure is discoverable via the OpenAPI spec"
+        )
